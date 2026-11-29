@@ -109,9 +109,14 @@ class VanishGuardTargets(unittest.TestCase):
                     self.assertNotIn("mods/" + filename, desired)
 
     def test_existing_release_overlay_destinations_preserved(self):
+        release = json.loads((m.ROOT / "nstut/release.json").read_text())
+        if release["overlayVersion"] not in ("0.13.19-nstut.15", "0.13.19-nstut.16"):
+            self.skipTest("exact previous-release parity is specific to this hotfix")
+        # The immutable .13 commit is an ancestor of this candidate; CI does
+        # not fetch the .13 tag, so use its exact commit identity.
         previous = json.loads(subprocess.check_output([
             'git', '-C', str(m.ROOT), 'show',
-            'nstut-0.13.19.13:nstut/modpack-manager.patch.json']))
+            '25feb760b61770ddd0b0604220926b8a1a7dafc2:nstut/modpack-manager.patch.json']))
         current = m.build_manifest()
         def destinations(manifest, side):
             artifacts = {a["id"]: a["sha256"] for a in manifest["artifacts"]}

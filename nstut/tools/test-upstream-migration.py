@@ -28,6 +28,16 @@ class MigrationRegressionTests(unittest.TestCase):
         project['files'][0]['hashes']['sha256'] = '0' * 64
         self.rejected()
 
+    def test_player_animator_lock_hash_drift(self):
+        project = next(p for p in self.args[0]['projects'] if p['slug'].get('modrinth') == 'playeranimator')
+        project['files'][0]['hashes']['sha256'] = '0' * 64
+        self.rejected()
+
+    def test_player_animator_not_server_side(self):
+        project = next(p for p in self.args[0]['projects'] if p['slug'].get('modrinth') == 'playeranimator')
+        project['side'] = 'BOTH'
+        self.rejected()
+
     def test_upstream_hash_drift(self):
         self.args[0]['projects'][0]['files'][0]['hashes']['sha1'] = '0' * 40
         self.rejected()
