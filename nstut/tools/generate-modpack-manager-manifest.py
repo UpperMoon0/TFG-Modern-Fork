@@ -125,6 +125,16 @@ def build_manifest() -> dict:
                 artifacts.append({'id': artifact_id, **{key: download[key] for key in ('url', 'sha256', 'fileName')}})
                 operations.append({'type': 'installFile', 'artifact': artifact_id, 'destination': download['path'], 'targets': [side]})
 
+    # Base-migration downloads are desired destinations, but the archive
+    # cannot know about obsolete copies left behind by prior local upgrades.
+    # The manager protects desired destinations and backs up removed paths.
+    for pattern in managed.get("upstreamCleanupPatterns", []):
+        operations.append({
+            "type": "removeMatching",
+            "pattern": pattern,
+            "targets": ["client", "server"],
+        })
+
     for mod in managed["mods"]:
         artifacts.append(
             {
@@ -208,7 +218,7 @@ def build_manifest() -> dict:
             continue
         file_path = ROOT / path
         if not file_path.is_file():
-            continue
+            raise ValueError(f"fork overlay file is absent from checkout: {path}; expand sparse checkout before generating")
         artifact_id = "fork-" + hashlib.sha256(path.encode()).hexdigest()[:16]
         artifacts.append(
             {

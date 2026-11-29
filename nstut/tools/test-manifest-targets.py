@@ -86,9 +86,55 @@ class VanishGuardTargets(unittest.TestCase):
             previous_installs,
         )
         self.assertEqual(set(candidate_installs) - set(previous_installs),
-                         {"additional-placements", "distant-horizons"} | ({"clockwork-compat"} if "clockwork-compat" in ids else set()))
+                         {"additional-placements", "distant-horizons"} | ({"clockwork-compat"} if "clockwork-compat" in ids else set()) | ({"playeranimator"} if "playeranimator" in ids else set()))
         self.assertEqual(candidate_installs["additional-placements"], ["client", "server"])
         self.assertEqual(candidate_installs["distant-horizons"], ["client", "server"])
+
+    def test_upstream_mod_family_cleanup_preserves_desired_install(self):
+        import fnmatch
+        manifest = m.build_manifest()
+        for family, wanted, stale in [
+            ("greate", "greate-0.0.81.jar", ["greate-0.0.80.jar"]),
+            ("sophisticatedcore", "sophisticatedcore-1.20.1-1.5.37.2488.jar",
+             ["sophisticatedcore-1.20.1-1.5.14.2419.jar", "sophisticatedcore-1.20.1-1.5.16.2433.jar"]),
+        ]:
+            for side in ("client", "server"):
+                operations = [op for op in manifest["operations"] if side in op["targets"]]
+                desired = {op["destination"] for op in operations if op["type"] == "installFile"}
+                pattern = f"mods/{family}-*.jar"
+                self.assertIn("mods/" + wanted, desired)
+                self.assertEqual(sum(op.get("pattern") == pattern for op in operations), 1)
+                for filename in stale:
+                    self.assertTrue(fnmatch.fnmatchcase("mods/" + filename, pattern))
+                    self.assertNotIn("mods/" + filename, desired)
+
+    def test_existing_release_overlay_destinations_preserved(self):
+        release = json.loads((m.ROOT / "nstut/release.json").read_text())
+        if release["overlayVersion"] not in ("0.13.19-nstut.15", "0.13.19-nstut.16"):
+            self.skipTest("exact previous-release parity is specific to this hotfix")
+        # The immutable .13 commit is an ancestor of this candidate; CI does
+        # not fetch the .13 tag, so use its exact commit identity.
+        previous = json.loads(subprocess.check_output([
+            'git', '-C', str(m.ROOT), 'show',
+            '25feb760b61770ddd0b0604220926b8a1a7dafc2:nstut/modpack-manager.patch.json']))
+        current = m.build_manifest()
+        def destinations(manifest, side):
+            artifacts = {a["id"]: a["sha256"] for a in manifest["artifacts"]}
+            return {op["destination"]: artifacts[op["artifact"]]
+                    for op in manifest["operations"]
+                    if op["type"] == "installFile" and side in op["targets"]}
+        for side in ("client", "server"):
+            before, after = destinations(previous, side), destinations(current, side)
+            self.assertEqual({path: after.get(path) for path in before}, before)
+
+    def test_player_animator_client_pin(self):
+        manifest = m.build_manifest()
+        artifacts = [a for a in manifest["artifacts"] if a["id"] == "playeranimator"]
+        self.assertEqual(len(artifacts), 1)
+        self.assertEqual(artifacts[0]["sha256"], "90d9965cb9efdbda29fdc5610be3914cf7008bf5c392ff34f7ab25f96a852691")
+        installs = [op for op in manifest["operations"] if op.get("artifact") == "playeranimator"]
+        self.assertEqual(len(installs), 1)
+        self.assertEqual(installs[0]["targets"], ["client"])
 
     def test_clockwork_compat_both_sides(self):
         manifest = m.build_manifest()

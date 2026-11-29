@@ -1997,7 +1997,7 @@ vanilla_button {
 vanilla_button {
   button_element_executable_block_identifier = d29af260-9081-410f-86cc-eca92eb2161b-1710837053345
   [executable_block:d29af260-9081-410f-86cc-eca92eb2161b-1710837053345][type:generic] = [executables:]
-  backgroundnormal = [source:local]kubejs/assets/tfg/textures/gui/modrinth_logo.png
+  backgroundnormal = [source:local]/config/fancymenu/assets/buttons/button_40x40_modrinth.png
   restartbackgroundanimations = true
   nine_slice_custom_background = false
   nine_slice_border_x = 5

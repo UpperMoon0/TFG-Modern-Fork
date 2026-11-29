@@ -56,10 +56,11 @@ def validate(lock, managed, translations, upstream, previous_managed, previous_l
     pins = [{k:m[k] for k in pin_keys if k in m} for m in managed['mods']]
     assert pins == audit['pins'] and audit['sourceRef'] == release['sourceRef'] and audit['baseRef'] == BASE
     clockwork = int(suffix) >= 13
+    playeranimator = int(suffix) >= 16
     prior_count = len(previous_managed['mods'])
     assert managed['mods'][:prior_count] == previous_managed['mods'], 'existing immutable NsTut custom mods drifted'
     extras = managed['mods'][prior_count:]
-    assert [m['id'] for m in extras] == ['distant-horizons'] + (['clockwork-compat'] if clockwork else []), 'unexpected managed additions'
+    assert [m['id'] for m in extras] == ['distant-horizons'] + (['clockwork-compat'] if clockwork else []) + (['playeranimator'] if playeranimator else []), 'unexpected managed additions'
     dh_pin = extras[0]
     if clockwork:
         compat = extras[1]
@@ -69,6 +70,17 @@ def validate(lock, managed, translations, upstream, previous_managed, previous_l
         assert compat['url'] == 'https://github.com/UpperMoon0/Clockwork-Compat/releases/download/v0.1.0/' + compat['fileName']
         assert compat['installTargets'] == compat['cleanupTargets'] == ['client', 'server']
         assert compat['cleanupPatterns'] == ['mods/clockwork-compat-*.jar']
+    if playeranimator:
+        animator = extras[-1]
+        assert animator['repository'] == 'modrinth:playeranimator'
+        assert animator['version'] == '1.0.2-rc1+1.20'
+        assert animator['fileName'] == 'player-animation-lib-forge-1.0.2-rc1+1.20.jar'
+        assert animator['sha256'] == '90d9965cb9efdbda29fdc5610be3914cf7008bf5c392ff34f7ab25f96a852691'
+        assert animator['url'] == 'https://cdn.modrinth.com/data/gedNE4y2/versions/xe2EVE6q/player-animation-lib-forge-1.0.2-rc1%2B1.20.jar'
+        assert animator['installTargets'] == ['client']
+        assert animator['cleanupTargets'] == ['client', 'server']
+        assert animator['cleanupPatterns'] == ['mods/player-animation-lib-forge-*.jar']
+        assert managed['upstreamCleanupPatterns'] == ['mods/greate-*.jar', 'mods/sophisticatedcore-*.jar']
     # Preserve every migrated translation; permit only reviewed additive overlay keys.
     expected_lang = dict(previous_lang)
     if int(suffix) >= 12:
@@ -83,7 +95,7 @@ def validate(lock, managed, translations, upstream, previous_managed, previous_l
     assert lock['loaders'] == upstream['loaders']
     actual = {project_key(p): p for p in lock['projects']}
     expected = {project_key(p): p for p in upstream['projects']}
-    assert len(actual) == len(lock['projects']) == 299 + int(clockwork), 'duplicate or missing locked projects'
+    assert len(actual) == len(lock['projects']) == 299 + int(clockwork) + int(playeranimator), 'duplicate or missing locked projects'
     assert len(expected) == len(upstream['projects']), 'duplicate official project'
     custom = set()
     for m in managed['mods']:
@@ -97,7 +109,7 @@ def validate(lock, managed, translations, upstream, previous_managed, previous_l
     # All reviewed projects are immutable except the one explicit DH provider
     # transition from Modrinth to our published, checksum-verified Forge binary.
     def without_dh(projects):
-        return [p for p in projects if p['slug'].get('modrinth') != 'distanthorizons'
+        return [p for p in projects if p['slug'].get('modrinth') not in ('distanthorizons', 'playeranimator')
                 and p['slug'].get('github') not in ('UpperMoon0/DistantHorizons', 'UpperMoon0/Clockwork-Compat')]
     assert without_dh(lock['projects']) == without_dh(reviewed['projects']), 'unrelated Pakku project pin drift since review'
     dh_projects = [p for p in lock['projects'] if p['slug'].get('github') == 'UpperMoon0/DistantHorizons']
@@ -112,6 +124,12 @@ def validate(lock, managed, translations, upstream, previous_managed, previous_l
         f = p['files'][0]
         assert f['file_name'] == compat['fileName'] and f['hashes']['sha256'] == compat['sha256'] and f['url'] == compat['url']
         assert f['id'] == '787007271' and f['parent_id'] == '1470021241' and f['size'] == 8866
+    if playeranimator:
+        p = actual[(('modrinth', 'playeranimator'),)]
+        assert p['side'] == 'CLIENT' and len(p['files']) == 1
+        f = p['files'][0]
+        assert f['file_name'] == animator['fileName'] and f['hashes']['sha256'] == animator['sha256'] and f['url'] == animator['url']
+        assert f['id'] == 'xe2EVE6q' and f['parent_id'] == 'gedNE4y2' and f['size'] == 181437
     for slug in ('create-clockwork','minecraft-comes-alive-reborn','valkyrien-skies'):
         matches = [p for p in lock['projects'] if p['slug'].get('modrinth')==slug]
         assert len(matches) == 1 and matches[0]['side'] == 'BOTH', f'{slug} must be both-side'
@@ -146,6 +164,6 @@ def main():
     validate_base_installation(load('nstut/base-installation.json'),load('nstut/release.json'),load('nstut/modpack-manager.patch.json'),
                                [load(f'.pakku/{side}-overrides/.nstut-tfg-base-{BASE}') for side in ('client','server')])
     validate_base_downloads(load('nstut/base-migration.json'),load('nstut/managed-mods.json'))
-    print('Upstream 0.13.19: all 279 official projects, 18 preserved managed mods, verified DH fork and version-gated Clockwork Compat, reviewed extra projects and rollback contracts verified')
+    print('Upstream 0.13.19: all 279 official projects, 18 preserved managed mods, verified DH fork and version-gated Clockwork Compat / Player Animator, reviewed extra projects and rollback contracts verified')
 
 if __name__=='__main__': main()
