@@ -218,7 +218,7 @@ def build_manifest() -> dict:
             continue
         file_path = ROOT / path
         if not file_path.is_file():
-            continue
+            raise ValueError(f"fork overlay file is absent from checkout: {path}; expand sparse checkout before generating")
         artifact_id = "fork-" + hashlib.sha256(path.encode()).hexdigest()[:16]
         artifacts.append(
             {

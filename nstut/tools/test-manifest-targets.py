@@ -108,6 +108,20 @@ class VanishGuardTargets(unittest.TestCase):
                     self.assertTrue(fnmatch.fnmatchcase("mods/" + filename, pattern))
                     self.assertNotIn("mods/" + filename, desired)
 
+    def test_existing_release_overlay_destinations_preserved(self):
+        previous = json.loads(subprocess.check_output([
+            'git', '-C', str(m.ROOT), 'show',
+            'nstut-0.13.19.13:nstut/modpack-manager.patch.json']))
+        current = m.build_manifest()
+        def destinations(manifest, side):
+            artifacts = {a["id"]: a["sha256"] for a in manifest["artifacts"]}
+            return {op["destination"]: artifacts[op["artifact"]]
+                    for op in manifest["operations"]
+                    if op["type"] == "installFile" and side in op["targets"]}
+        for side in ("client", "server"):
+            before, after = destinations(previous, side), destinations(current, side)
+            self.assertEqual({path: after.get(path) for path in before}, before)
+
     def test_player_animator_client_pin(self):
         manifest = m.build_manifest()
         artifacts = [a for a in manifest["artifacts"] if a["id"] == "playeranimator"]
