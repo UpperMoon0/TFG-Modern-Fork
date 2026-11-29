@@ -1,6 +1,6 @@
 {
     "name": "TerraFirmaGreg-Modern",
-    "version": "0.13.19-nstut.13",
+    "version": "0.13.19-nstut.14",
     "release_type": "release",
     "description": "An innovative modpack that contains GregTech and TerraFirmaCraft on 1.20.x.",
     "author": "Exception, Xikaro",
@@ -384,6 +384,10 @@
         },
         "UpperMoon0/Clockwork-Compat": {
             "side": "BOTH",
+            "update_strategy": "NONE"
+        },
+        "playeranimator": {
+            "side": "CLIENT",
             "update_strategy": "NONE"
         }
     },

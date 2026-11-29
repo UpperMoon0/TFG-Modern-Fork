@@ -86,9 +86,36 @@ class VanishGuardTargets(unittest.TestCase):
             previous_installs,
         )
         self.assertEqual(set(candidate_installs) - set(previous_installs),
-                         {"additional-placements", "distant-horizons"} | ({"clockwork-compat"} if "clockwork-compat" in ids else set()))
+                         {"additional-placements", "distant-horizons"} | ({"clockwork-compat"} if "clockwork-compat" in ids else set()) | ({"playeranimator"} if "playeranimator" in ids else set()))
         self.assertEqual(candidate_installs["additional-placements"], ["client", "server"])
         self.assertEqual(candidate_installs["distant-horizons"], ["client", "server"])
+
+    def test_upstream_mod_family_cleanup_preserves_desired_install(self):
+        import fnmatch
+        manifest = m.build_manifest()
+        for family, wanted, stale in [
+            ("greate", "greate-0.0.81.jar", ["greate-0.0.80.jar"]),
+            ("sophisticatedcore", "sophisticatedcore-1.20.1-1.5.37.2488.jar",
+             ["sophisticatedcore-1.20.1-1.5.14.2419.jar", "sophisticatedcore-1.20.1-1.5.16.2433.jar"]),
+        ]:
+            for side in ("client", "server"):
+                operations = [op for op in manifest["operations"] if side in op["targets"]]
+                desired = {op["destination"] for op in operations if op["type"] == "installFile"}
+                pattern = f"mods/{family}-*.jar"
+                self.assertIn("mods/" + wanted, desired)
+                self.assertEqual(sum(op.get("pattern") == pattern for op in operations), 1)
+                for filename in stale:
+                    self.assertTrue(fnmatch.fnmatchcase("mods/" + filename, pattern))
+                    self.assertNotIn("mods/" + filename, desired)
+
+    def test_player_animator_client_pin(self):
+        manifest = m.build_manifest()
+        artifacts = [a for a in manifest["artifacts"] if a["id"] == "playeranimator"]
+        self.assertEqual(len(artifacts), 1)
+        self.assertEqual(artifacts[0]["sha256"], "90d9965cb9efdbda29fdc5610be3914cf7008bf5c392ff34f7ab25f96a852691")
+        installs = [op for op in manifest["operations"] if op.get("artifact") == "playeranimator"]
+        self.assertEqual(len(installs), 1)
+        self.assertEqual(installs[0]["targets"], ["client"])
 
     def test_clockwork_compat_both_sides(self):
         manifest = m.build_manifest()
